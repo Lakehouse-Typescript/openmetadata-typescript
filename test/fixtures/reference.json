@@ -1,0 +1,701 @@
+{
+  "source": "https://github.com/open-metadata/OpenMetadata/tree/828c6b5d313be95ef7ba1a494fed55a33ee7a539",
+  "license": "Apache-2.0",
+  "routes": {
+    "listTables": {
+      "method": "GET",
+      "path": "/v1/tables",
+      "query": [
+        "fields",
+        "service",
+        "database",
+        "databaseSchema",
+        "databaseSchemaRegex",
+        "tableRegex",
+        "includeEmptyTestSuite",
+        "limit",
+        "before",
+        "after",
+        "include",
+        "regexFilterByFqn",
+        "regexMode"
+      ]
+    },
+    "getTableByFQN": {
+      "method": "GET",
+      "path": "/v1/tables/name/{fqn}",
+      "query": [
+        "fields",
+        "include",
+        "includeRelations"
+      ]
+    },
+    "createOrUpdateTable": {
+      "method": "PUT",
+      "path": "/v1/tables",
+      "query": []
+    },
+    "addLineageEdge": {
+      "method": "PUT",
+      "path": "/v1/lineage",
+      "query": []
+    },
+    "addTestCaseResult": {
+      "method": "POST",
+      "path": "/v1/dataQuality/testCases/testCaseResults/{fqn}",
+      "query": []
+    }
+  },
+  "requiresLength": [
+    "CHAR",
+    "VARCHAR",
+    "BINARY",
+    "VARBINARY"
+  ],
+  "schemas": {
+    "api/data/createTable.json": {
+      "$id": "https://open-metadata.org/schema/api/data/createTable.json",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "tableSharding": {
+          "$ref": "../../type/tableSharding.json"
+        },
+        "name": {
+          "$ref": "../../type/basic.json#/definitions/entityName"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "description": {
+          "$ref": "../../type/basic.json#/definitions/markdown"
+        },
+        "tableType": {
+          "$ref": "../../entity/data/table.json#/definitions/tableType"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "../../entity/data/table.json#/definitions/column"
+          }
+        },
+        "dataModel": {
+          "$ref": "../../entity/data/table.json#/definitions/dataModel"
+        },
+        "locationPath": {
+          "type": "string"
+        },
+        "tableConstraints": {
+          "type": "array",
+          "items": {
+            "$ref": "../../entity/data/table.json#/definitions/tableConstraint"
+          }
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "../../type/basic.json#/definitions/fullyQualifiedEntityName"
+          }
+        },
+        "tablePartition": {
+          "$ref": "../../entity/data/table.json#/definitions/tablePartition"
+        },
+        "tableProfilerConfig": {
+          "$ref": "../../entity/data/table.json#/definitions/tableProfilerConfig"
+        },
+        "owners": {
+          "$ref": "../../type/entityReferenceList.json"
+        },
+        "databaseSchema": {
+          "$ref": "../../type/basic.json#/definitions/fullyQualifiedEntityName"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "../../type/tagLabel.json"
+          }
+        },
+        "schemaDefinition": {
+          "$ref": "../../type/basic.json#/definitions/sqlQuery"
+        },
+        "retentionPeriod": {
+          "$ref": "../../type/basic.json#/definitions/duration"
+        },
+        "extension": {
+          "$ref": "../../type/basic.json#/definitions/entityExtension"
+        },
+        "sourceUrl": {
+          "$ref": "../../type/basic.json#/definitions/sourceUrl"
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dataProducts": {
+          "type": "array",
+          "items": {
+            "$ref": "../../type/basic.json#/definitions/fullyQualifiedEntityName"
+          }
+        },
+        "fileFormat": {
+          "$ref": "../../entity/data/table.json#/definitions/fileFormat"
+        },
+        "lifeCycle": {
+          "$ref": "../../type/lifeCycle.json"
+        },
+        "sourceHash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "certification": {
+          "$ref": "../../type/assetCertification.json"
+        }
+      },
+      "required": [
+        "name",
+        "columns",
+        "databaseSchema"
+      ],
+      "additionalProperties": false
+    },
+    "api/lineage/addLineage.json": {
+      "$id": "https://open-metadata.org/schema/api/lineage/addLineage.json",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "edge": {
+          "$ref": "../../type/entityLineage.json#/definitions/entitiesEdge"
+        }
+      },
+      "required": [
+        "edge"
+      ],
+      "additionalProperties": false
+    },
+    "api/tests/createTestCaseResult.json": {
+      "$id": "https://open-metadata.org/schema/tests/createTestCaseResult.json",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fqn": {
+          "type": "string"
+        },
+        "timestamp": {
+          "$ref": "../../type/basic.json#/definitions/timestamp"
+        },
+        "testCaseStatus": {
+          "$ref": "../../tests/basic.json#/definitions/testCaseStatus"
+        },
+        "result": {
+          "type": "string"
+        },
+        "sampleData": {
+          "type": "string"
+        },
+        "testResultValue": {
+          "type": "array",
+          "items": {
+            "$ref": "../../tests/basic.json#/definitions/testResultValue"
+          }
+        },
+        "passedRows": {
+          "type": "integer"
+        },
+        "failedRows": {
+          "type": "integer"
+        },
+        "passedRowsPercentage": {
+          "type": "number"
+        },
+        "failedRowsPercentage": {
+          "type": "number"
+        },
+        "incidentId": {
+          "$ref": "../../type/basic.json#/definitions/uuid"
+        },
+        "maxBound": {
+          "type": "number"
+        },
+        "minBound": {
+          "type": "number"
+        },
+        "configuredMaxBound": {
+          "type": "number"
+        },
+        "configuredMinBound": {
+          "type": "number"
+        },
+        "appliedThreshold": {
+          "$ref": "../../tests/basic.json#/definitions/testCaseAppliedThreshold"
+        },
+        "dimensionResults": {
+          "type": "array",
+          "items": {
+            "$ref": "../../tests/basic.json#/definitions/testCaseDimensionResult"
+          }
+        },
+        "duration": {
+          "type": "number"
+        },
+        "errorDetails": {
+          "$ref": "../../tests/basic.json#/definitions/testCaseErrorDetails"
+        },
+        "evaluationScope": {
+          "$ref": "../../tests/basic.json#/definitions/testCaseEvaluationScope"
+        }
+      },
+      "required": [
+        "timestamp",
+        "testCaseStatus",
+        "testResultValue"
+      ],
+      "additionalProperties": false
+    },
+    "type/entityReference.json": {
+      "$id": "https://open-metadata.org/schema/type/entityReference.json",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "basic.json#/definitions/uuid"
+        },
+        "type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "fullyQualifiedName": {
+          "type": "string"
+        },
+        "description": {
+          "$ref": "basic.json#/definitions/markdown"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "inherited": {
+          "type": "boolean"
+        },
+        "href": {
+          "$ref": "basic.json#/definitions/href"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "entity/data/table.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "definitions": {
+        "column": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "$ref": "#/definitions/columnName"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "dataType": {
+              "$ref": "#/definitions/dataType"
+            },
+            "arrayDataType": {
+              "$ref": "#/definitions/dataType"
+            },
+            "dataLength": {
+              "type": "integer"
+            },
+            "precision": {
+              "type": "integer"
+            },
+            "scale": {
+              "type": "integer"
+            },
+            "dataTypeDisplay": {
+              "type": "string"
+            },
+            "description": {
+              "$ref": "../../type/basic.json#/definitions/markdown"
+            },
+            "fullyQualifiedName": {
+              "$ref": "../../type/basic.json#/definitions/fullyQualifiedEntityName"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "$ref": "../../type/tagLabel.json"
+              }
+            },
+            "constraint": {
+              "$ref": "#/definitions/constraint"
+            },
+            "ordinalPosition": {
+              "type": "integer"
+            },
+            "jsonSchema": {
+              "type": "string"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/column"
+              }
+            },
+            "profile": {
+              "$ref": "#/definitions/columnProfile"
+            },
+            "customMetrics": {
+              "type": "array",
+              "items": {
+                "$ref": "../../tests/customMetric.json"
+              }
+            },
+            "extension": {
+              "$ref": "../../type/basic.json#/definitions/entityExtension"
+            }
+          },
+          "required": [
+            "name",
+            "dataType"
+          ],
+          "additionalProperties": false
+        },
+        "columnName": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^((?!::)[^>\"\\x00-\\x1f])*$"
+        },
+        "constraint": {
+          "type": "string",
+          "enum": [
+            "NULL",
+            "NOT_NULL",
+            "UNIQUE",
+            "NOT_NULL_UNIQUE",
+            "PRIMARY_KEY"
+          ],
+          "additionalProperties": false
+        },
+        "tableType": {
+          "type": "string",
+          "enum": [
+            "Regular",
+            "External",
+            "Dynamic",
+            "View",
+            "SecureView",
+            "MaterializedView",
+            "Iceberg",
+            "DeltaLake",
+            "Local",
+            "Partitioned",
+            "Foreign",
+            "Transient",
+            "Stream",
+            "Stage",
+            "SemanticView",
+            "Sharded"
+          ]
+        },
+        "tableConstraint": {
+          "type": "object",
+          "properties": {
+            "constraintType": {
+              "type": "string",
+              "enum": [
+                "UNIQUE",
+                "PRIMARY_KEY",
+                "FOREIGN_KEY",
+                "SORT_KEY",
+                "DIST_KEY",
+                "CLUSTER_KEY"
+              ]
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "referredColumns": {
+              "type": "array",
+              "items": {
+                "$ref": "../../type/basic.json#/definitions/fullyQualifiedEntityName"
+              }
+            },
+            "relationshipType": {
+              "type": "string",
+              "enum": [
+                "ONE_TO_ONE",
+                "ONE_TO_MANY",
+                "MANY_TO_ONE",
+                "MANY_TO_MANY"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "dataType": {
+          "type": "string",
+          "enum": [
+            "NUMBER",
+            "TINYINT",
+            "SMALLINT",
+            "INT",
+            "BIGINT",
+            "BYTEINT",
+            "BYTES",
+            "FLOAT",
+            "DOUBLE",
+            "DECIMAL",
+            "NUMERIC",
+            "TIMESTAMP",
+            "TIMESTAMPZ",
+            "TIME",
+            "DATE",
+            "DATETIME",
+            "INTERVAL",
+            "STRING",
+            "MEDIUMTEXT",
+            "TEXT",
+            "CHAR",
+            "LONG",
+            "VARCHAR",
+            "BOOLEAN",
+            "BINARY",
+            "VARBINARY",
+            "ARRAY",
+            "BLOB",
+            "LONGBLOB",
+            "MEDIUMBLOB",
+            "MAP",
+            "STRUCT",
+            "UNION",
+            "SET",
+            "GEOGRAPHY",
+            "ENUM",
+            "JSON",
+            "UUID",
+            "VARIANT",
+            "GEOMETRY",
+            "BYTEA",
+            "AGGREGATEFUNCTION",
+            "ERROR",
+            "FIXED",
+            "RECORD",
+            "NULL",
+            "SUPER",
+            "HLLSKETCH",
+            "PG_LSN",
+            "PG_SNAPSHOT",
+            "TSQUERY",
+            "TXID_SNAPSHOT",
+            "XML",
+            "MACADDR",
+            "TSVECTOR",
+            "UNKNOWN",
+            "CIDR",
+            "INET",
+            "CLOB",
+            "ROWID",
+            "LOWCARDINALITY",
+            "YEAR",
+            "POINT",
+            "POLYGON",
+            "TUPLE",
+            "SPATIAL",
+            "TABLE",
+            "NTEXT",
+            "IMAGE",
+            "IPV4",
+            "IPV6",
+            "DATETIMERANGE",
+            "HLL",
+            "LARGEINT",
+            "QUANTILE_STATE",
+            "AGG_STATE",
+            "BITMAP",
+            "UINT",
+            "BIT",
+            "MONEY",
+            "MEASURE HIDDEN",
+            "MEASURE VISIBLE",
+            "MEASURE",
+            "KPI",
+            "HEIRARCHY",
+            "HIERARCHYID"
+          ]
+        }
+      }
+    },
+    "type/basic.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "definitions": {
+        "entityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^((?!::)[^>\"\\x00-\\x1f])*$"
+        },
+        "fullyQualifiedEntityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3072
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "sqlQuery": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "integer",
+          "format": "utc-millisec"
+        }
+      }
+    },
+    "type/entityLineage.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "definitions": {
+        "entitiesEdge": {
+          "type": "object",
+          "properties": {
+            "fromEntity": {
+              "$ref": "entityReference.json"
+            },
+            "toEntity": {
+              "$ref": "entityReference.json"
+            },
+            "description": {
+              "$ref": "basic.json#/definitions/markdown"
+            },
+            "lineageDetails": {
+              "$ref": "#/definitions/lineageDetails"
+            }
+          },
+          "required": [
+            "fromEntity",
+            "toEntity"
+          ],
+          "additionalProperties": false
+        },
+        "lineageDetails": {
+          "type": "object",
+          "properties": {
+            "sqlQuery": {
+              "$ref": "../type/basic.json#/definitions/sqlQuery"
+            },
+            "columnsLineage": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/columnLineage"
+              }
+            },
+            "pipeline": {
+              "$ref": "../type/entityReference.json"
+            },
+            "description": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "Manual",
+                "ViewLineage",
+                "QueryLineage",
+                "PipelineLineage",
+                "DashboardLineage",
+                "DbtLineage",
+                "SparkLineage",
+                "OpenLineage",
+                "ExternalTableLineage",
+                "CrossDatabaseLineage",
+                "ChildAssets",
+                "DashboardChartLineage"
+              ]
+            },
+            "createdAt": {
+              "$ref": "../type/basic.json#/definitions/timestamp"
+            },
+            "createdBy": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "$ref": "../type/basic.json#/definitions/timestamp"
+            },
+            "updatedBy": {
+              "type": "string"
+            },
+            "assetEdges": {
+              "type": "integer"
+            },
+            "tempLineageTables": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/tempLineageTable"
+              }
+            }
+          }
+        },
+        "columnLineage": {
+          "type": "object",
+          "properties": {
+            "fromColumns": {
+              "type": "array",
+              "items": {
+                "$ref": "../type/basic.json#/definitions/fullyQualifiedEntityName"
+              }
+            },
+            "toColumn": {
+              "$ref": "../type/basic.json#/definitions/fullyQualifiedEntityName"
+            },
+            "function": {
+              "$ref": "../type/basic.json#/definitions/sqlFunction"
+            }
+          }
+        }
+      }
+    },
+    "tests/basic.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "definitions": {
+        "testCaseStatus": {
+          "type": "string",
+          "enum": [
+            "Success",
+            "Failed",
+            "Aborted",
+            "Queued"
+          ]
+        },
+        "testResultValue": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "predictedValue": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

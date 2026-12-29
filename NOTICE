@@ -1,0 +1,14 @@
+openmetadata-typescript
+Copyright 2026 the openmetadata-typescript authors
+Licensed under the Apache License, Version 2.0.
+
+OpenMetadata
+Copyright 2021
+The OpenMetadata contributors
+https://github.com/open-metadata/OpenMetadata/tree/828c6b5d313be95ef7ba1a494fed55a33ee7a539
+Licensed under the Apache License, Version 2.0.
+
+test/fixtures/reference.json is derived from the OpenMetadata specification
+and service sources at the revision above. scripts/reference.py selects and
+compacts JSON Schema definitions and extracts HTTP routes, query parameters
+and selected column validation rules for the offline compatibility check.
