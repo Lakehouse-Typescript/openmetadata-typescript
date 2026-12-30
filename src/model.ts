@@ -53,16 +53,33 @@ export interface LineageField {
   description?: string
   fields?: readonly LineageField[]
 }
+export interface LineageAssertion {
+  assertion: string
+  success: boolean
+  name?: string
+  column?: string
+  status?: string
+  severity?: string
+  expected?: string
+  actual?: string
+  params?: Readonly<Record<string, unknown>>
+}
 export interface Dataset {
   namespace: string
   name: string
   facets?: {
+    version?: { datasetVersion: string }
     schema?: { fields?: readonly LineageField[] }
     columnLineage?: {
       fields?: Readonly<
         Record<string, { inputFields: readonly { namespace: string; name: string; field: string }[] }>
       >
     }
+  }
+  inputFacets?: {
+    dataQualityAssertions?: { assertions: readonly LineageAssertion[] }
+    dataQualityMetrics?: { rowCount?: number }
+    inputStatistics?: { rowCount?: number }
   }
 }
 export interface Snapshot extends Slice {
@@ -117,7 +134,11 @@ export function validateEdge(edge: Edge) {
 }
 export function validateQuality(result: Quality) {
   if (
-    !result.fqn?.trim() ||
+    typeof result.fqn !== 'string' ||
+    !result.fqn.trim() ||
+    result.fqn === '.' ||
+    result.fqn === '..' ||
+    !result.fqn.isWellFormed() ||
     !Number.isSafeInteger(result.timestamp) ||
     result.timestamp < 0 ||
     !['Success', 'Failed', 'Aborted'].includes(result.testCaseStatus) ||

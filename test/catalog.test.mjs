@@ -283,3 +283,37 @@ test('OpenLineage nested schema fields retain children and accept an empty schem
   assert.equal(c.get(databaseSchema + '.accounts').columns[0].children[0].name, 'email')
   assert.deepEqual(c.get(databaseSchema + '.labels').columns, [])
 })
+
+test('lineage lookups retain breadth-first order, enrichments and isolation through restore', () => {
+  const tables = ['a', 'b', 'c', 'd'].map(table)
+  const [a, b, c, d] = tables.map(fqn)
+  const edge = (from, to) => ({ from, to, source: 'Manual' })
+  const edges = [edge(a, c), edge(a, b), edge(b, d), edge(c, d), edge(d, a)]
+  const catalog = new Catalog().add({ tables, edges })
+  const first = catalog.lineage(a, 'downstream', 2)
+  assert.deepEqual(first, [edges[0], edges[1], edges[3], edges[2]])
+  first[0].source = 'DbtLineage'
+  const enriched = { ...edges[3], sqlQuery: 'select * from c', source: 'DbtLineage' }
+  catalog.add({ tables: [], edges: [edges[0], enriched, enriched] })
+  assert.throws(() => catalog.add({ tables: [], edges: [edge(d, c), edge(a, 'unknown')] }))
+  for (const copy of [catalog, Catalog.restore(JSON.parse(JSON.stringify(catalog.snapshot())))]) {
+    assert.deepEqual(copy.lineage(a, 'downstream', 10), [edges[0], edges[1], enriched, edges[2], edges[4]])
+    assert.deepEqual(copy.lineage(d, 'upstream', 2), [edges[2], enriched, edges[1], edges[0]])
+    const direct = edge(a, d)
+    copy.add({ tables: [], edges: [direct, direct] })
+    assert.deepEqual(copy.lineage(a, 'downstream'), [edges[0], edges[1], direct])
+    assert.deepEqual(copy.lineage(d), [edges[2], enriched, direct])
+  }
+})
+
+test('submillisecond run ordering rejects an earlier terminal event across a restore', () => {
+  const catalog = new Catalog()
+  const active = { ...start, eventType: 'RUNNING', eventTime: '2026-01-01T12:00:00.000100Z' }
+  assert.ok(catalog.observe(active, resolve))
+  const restored = Catalog.restore(JSON.parse(JSON.stringify(catalog.snapshot())))
+  assert.equal(restored.observe({ ...active, eventTime: '2026-01-01T13:00:00.0001+01:00' }, resolve), false)
+  assert.equal(restored.observe({ ...finish, eventTime: '2026-01-01T07:00:00.000099999-05:00' }, resolve), false)
+  assert.deepEqual(restored.snapshot(), catalog.snapshot())
+  assert.equal(restored.observe({ ...finish, eventTime: '2026-01-01T12:00:00.000100001Z' }, resolve), true)
+  assert.equal(restored.lineage(source, 'downstream').length, 1)
+})

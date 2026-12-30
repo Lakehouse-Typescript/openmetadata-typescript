@@ -40,6 +40,87 @@ function pathPart(text: string) {
   return encodeURIComponent(text)
 }
 
+function validateResultTimestamp(result: Quality) {
+  // OpenMetadata's RestUtil.validateTimestampMilliseconds checks the digit count.
+  if (result.timestamp < 100_000_000_000) {
+    throw new RangeError('Expected at least 12 digits of epoch milliseconds for ' + result.fqn)
+  }
+}
+
+export interface ResultOptions {
+  /** On a result conflict, confirm an exact match in history before continuing. */
+  verifyExisting?: boolean
+}
+
+export interface SyncOptions extends ResultOptions {
+  includeResults?: boolean
+  /** Maximum active requests per phase. Defaults to one. */
+  concurrency?: number
+}
+
+async function publish<T>(items: T[], limit: number, send: (item: T) => Promise<void>) {
+  let next = 0
+  let failure: { reason: unknown } | undefined
+  async function worker() {
+    while (!failure && next < items.length) {
+      const item = items[next++]!
+      try {
+        await send(item)
+      } catch (reason) {
+        failure ??= { reason }
+      }
+    }
+  }
+  // Finish requests already sent before reporting the first error to a caller that may retry.
+  await Promise.all(Array.from({ length: Math.min(items.length, limit) }, worker))
+  if (failure) {
+    throw failure.reason
+  }
+}
+
+type StoredResult = Omit<Quality, 'fqn'> & { testCaseFQN: string }
+
+// Compare JSON values independently of object field order. Arrays retain their order.
+function canonical(value: unknown) {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+      return item
+    }
+    return Object.fromEntries(Object.keys(item).sort().map((key) => [key, Reflect.get(item, key)]))
+  })
+}
+
+function matchesResult(expected: Quality, history: { data: StoredResult[] } | undefined): boolean {
+  if (!Array.isArray(history?.data)) {
+    return false
+  }
+  const atTime = history.data.filter((row) => row?.timestamp === expected.timestamp)
+  const [saved] = atTime
+  if (
+    atTime.length !== 1 ||
+    saved?.testCaseFQN !== expected.fqn ||
+    saved.passedRows !== expected.passedRows ||
+    saved.failedRows !== expected.failedRows ||
+    !Array.isArray(saved.testResultValue) ||
+    saved.testResultValue.length !== expected.testResultValue.length
+  ) {
+    return false
+  }
+  // Consumers may submit fields beyond Quality, such as bounds or error details.
+  // Ignore server-generated fields and verify every value sent in the request.
+  for (const [field, value] of Object.entries(expected)) {
+    if (field === 'fqn' || field === 'testResultValue') {
+      continue
+    }
+    if (!Object.hasOwn(saved, field) || canonical(Reflect.get(saved, field)) !== canonical(value)) {
+      return false
+    }
+  }
+  // The API can reorder duplicate metrics and their properties, including predictedValue.
+  const actual = saved.testResultValue.map(canonical).sort()
+  return expected.testResultValue.map(canonical).sort().every((key, index) => key === actual[index])
+}
+
 export class OpenMetadataClient {
   readonly #root: string
   readonly #fetch: typeof fetch
@@ -129,21 +210,54 @@ export class OpenMetadataClient {
   async putLineage(edge: Edge, fromId: string, toId: string): Promise<void> {
     await this.#request('PUT', '/lineage', lineageBody(edge, fromId, toId))
   }
-  async addResult(result: Quality): Promise<void> {
-    validateQuality(result)
-    await this.#request('POST', '/dataQuality/testCases/testCaseResults/' + pathPart(result.fqn), result)
+  async addResult(result: Quality, { verifyExisting }: ResultOptions = {}): Promise<void> {
+    const sent: Quality = verifyExisting === true ? JSON.parse(JSON.stringify(result)) : result
+    validateQuality(sent)
+    validateResultTimestamp(sent)
+    const path = '/dataQuality/testCases/testCaseResults/' + pathPart(sent.fqn)
+    try {
+      await this.#request('POST', path, sent)
+    } catch (error) {
+      if (verifyExisting !== true || !(error instanceof MetadataError) || error.status !== 409) {
+        throw error
+      }
+      // Include the exact millisecond with either inclusive or exclusive history bounds.
+      const time = BigInt(sent.timestamp)
+      const range = '?startTs=' + (time - 1n) + '&endTs=' + (time + 1n)
+      const history = await this.#request<{ data: StoredResult[] }>('GET', path + range)
+      if (!matchesResult(sent, history)) {
+        throw error
+      }
+    }
   }
   /** Parent schemas and test cases are managed by the caller. */
-  async sync(catalog: Catalog | Snapshot, options: { includeResults?: boolean } = {}) {
+  async sync(catalog: Catalog | Snapshot, options: SyncOptions = {}) {
+    const { concurrency = 1 } = options
+    if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
+      throw new RangeError('Expected a positive integer concurrency')
+    }
     const snapshot = (catalog instanceof Catalog ? catalog : Catalog.restore(catalog)).snapshot()
+    const results = options.includeResults ? snapshot.results : []
+    const verifyExisting = options.verifyExisting === true
+    for (const { result } of results) {
+      validateResultTimestamp(result)
+    }
     const ids = new Map<string, string>()
-    for (const table of snapshot.tables) ids.set(fqn(table), (await this.putTable(table)).id)
-    for (const edge of snapshot.edges) await this.putLineage(edge, ids.get(edge.from)!, ids.get(edge.to)!)
-    if (options.includeResults) for (const { result } of snapshot.results) await this.addResult(result)
+    await publish(snapshot.tables, concurrency, async (table) => {
+      ids.set(fqn(table), (await this.putTable(table)).id)
+    })
+    await publish(snapshot.edges, concurrency, (edge) =>
+      this.putLineage(edge, ids.get(edge.from)!, ids.get(edge.to)!),
+    )
+    // Different tables may map to one remote case. Preserve submission order for that case.
+    const serial = concurrency > 1 && new Set(results.map(({ result }) => result.fqn)).size < results.length
+    await publish(results, serial ? 1 : concurrency, ({ result }) =>
+      this.addResult(result, { verifyExisting }),
+    )
     return {
       tables: ids.size,
       edges: snapshot.edges.length,
-      results: options.includeResults ? snapshot.results.length : 0,
+      results: results.length,
     }
   }
 }

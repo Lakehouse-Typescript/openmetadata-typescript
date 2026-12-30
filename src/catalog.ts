@@ -11,6 +11,8 @@ import {
   validateTable,
 } from './model.js'
 import { type LineageEvent, type ResolveDataset, fromOpenLineage } from './connectors.js'
+import { fromOpenLineageQuality, type ResolveTestCase } from './quality.js'
+import { compareTime, lineageTime, newerResult } from './lineage-time.js'
 
 const stages = new Set(['START', 'RUNNING', 'OTHER', 'COMPLETE', 'FAIL', 'ABORT'])
 const terminal = new Set(['COMPLETE', 'FAIL', 'ABORT'])
@@ -59,6 +61,30 @@ function datasets(saved: Dataset[] = [], current: readonly Dataset[] = []): Data
   }
   return [...entries.values()]
 }
+function link(index: Map<string, string[]>, table: string, key: string) {
+  const keys = index.get(table)
+  if (keys) {
+    keys.push(key)
+  } else {
+    index.set(table, [key])
+  }
+}
+
+// Reuse one physical destination for the schema, lineage and quality of each dataset.
+function perEvent(resolve: ResolveDataset): ResolveDataset {
+  const tables = new Map<string, ReturnType<ResolveDataset>>()
+  return (dataset) => {
+    const key = JSON.stringify([dataset.namespace, dataset.name])
+    let table = tables.get(key)
+    if (!table) {
+      const { databaseSchema, name } = resolve(dataset)
+      table = { databaseSchema, name }
+      tables.set(key, table)
+    }
+    return table
+  }
+}
+
 export interface SearchOptions {
   status?: Quality['testCaseStatus']
   column?: string
@@ -69,6 +95,7 @@ export interface SearchOptions {
 export class Catalog {
   readonly #tables = new Map<string, Table>()
   readonly #edges = new Map<string, Edge>()
+  readonly #indexes = new Map<'from' | 'to', Map<string, string[]>>()
   readonly #runs = new Map<string, Run>()
   readonly #checks = new Map<string, Map<string, Quality>>()
   readonly #terms = new Map<string, string>()
@@ -81,7 +108,7 @@ export class Catalog {
         !run.runId ||
         catalog.#runs.has(run.runId) ||
         !stages.has(run.eventType) ||
-        !Number.isFinite(Date.parse(run.eventTime)) ||
+        !Number.isFinite(lineageTime(run.eventTime).timestamp) ||
         run.outputs.some((name) => !catalog.#tables.has(name))
       )
         throw new Error('Invalid saved run')
@@ -140,33 +167,50 @@ export class Catalog {
           .toLowerCase(),
       )
     }
-    for (const [key, edge] of links) this.#edges.set(key, edge)
+    // Keep one edge per pair. Both indexes see merged SQL and column details in insertion order.
+    for (const [key, edge] of links) {
+      if (this.#indexes.size && !this.#edges.has(key)) {
+        for (const [endpoint, index] of this.#indexes) {
+          link(index, edge[endpoint], key)
+        }
+      }
+      this.#edges.set(key, edge)
+    }
     return this
   }
 
-  observe(event: LineageEvent, resolve: ResolveDataset): boolean {
+  /** Accept a run event and optionally record its input quality checks in the same update. */
+  observe(event: LineageEvent, resolve: ResolveDataset, resolveCase?: ResolveTestCase): boolean {
     const {
       run: { runId },
       eventType,
       eventTime,
     } = event
-    if (!runId || !Number.isFinite(Date.parse(eventTime)) || !stages.has(eventType))
+    const instant = lineageTime(eventTime)
+    if (!runId || !Number.isFinite(instant.timestamp) || !stages.has(eventType)) {
       throw new Error('Invalid lineage event')
+    }
     const prev = this.#runs.get(runId)
-    if (
-      prev &&
-      (terminal.has(prev.eventType) ||
+    if (prev) {
+      const order = compareTime(instant, lineageTime(prev.eventTime))
+      if (
+        terminal.has(prev.eventType) ||
         (prev.eventType === 'RUNNING' && eventType === 'START') ||
-        Date.parse(prev.eventTime) > Date.parse(eventTime) ||
-        (prev.eventTime === eventTime && prev.eventType === eventType))
-    )
-      return false
+        order < 0 ||
+        (order === 0 && prev.eventType === eventType)
+      ) {
+        return false
+      }
+    }
     const pending = {
       inputs: datasets(prev?.pending?.inputs, event.inputs),
       outputs: datasets(prev?.pending?.outputs, event.outputs),
     }
-    const outputs = pending.outputs.map((d) => fqn(resolve(d)))
-    const slice = fromOpenLineage({ ...event, ...pending }, resolve)
+    const locate = resolveCase ? perEvent(resolve) : resolve
+    const outputs = pending.outputs.map((d) => fqn(locate(d)))
+    const slice = fromOpenLineage({ ...event, ...pending }, locate)
+    // Only this event carries the original assertion timestamps. Validate before committing the slice.
+    const checks = resolveCase ? fromOpenLineageQuality(event, locate, resolveCase) : []
     const run = {
       runId,
       eventType,
@@ -176,6 +220,9 @@ export class Catalog {
     }
     // Only successful runs establish new dependencies.
     this.add(eventType === 'COMPLETE' ? slice : { tables: slice.tables, edges: [] })
+    for (const { table, result } of checks) {
+      this.record(table, result)
+    }
     this.#runs.set(runId, run)
     return true
   }
@@ -185,7 +232,9 @@ export class Catalog {
     validateQuality(result)
     const checks = this.#checks.get(table) ?? new Map<string, Quality>()
     const prior = checks.get(result.fqn)
-    if (prior && prior.timestamp >= result.timestamp) return false
+    if (prior && !newerResult(result, prior)) {
+      return false
+    }
     checks.set(result.fqn, structuredClone(result))
     this.#checks.set(table, checks)
     return true
@@ -213,21 +262,27 @@ export class Catalog {
   lineage(name: string, direction: 'upstream' | 'downstream' = 'upstream', depth = 1): Edge[] {
     if (!this.#tables.has(name)) throw new Error('Unknown table ' + name)
     if (!Number.isSafeInteger(depth) || depth < 0) throw new RangeError('Invalid lineage depth')
-    const adjacency = new Map<string, Edge[]>()
+    if (!depth) {
+      return []
+    }
     const upstream = direction === 'upstream'
-    for (const edge of this.#edges.values()) {
-      const key = upstream ? edge.to : edge.from
-      const edges = adjacency.get(key) ?? []
-      edges.push(edge)
-      adjacency.set(key, edges)
+    const endpoint = upstream ? 'to' : 'from'
+    let adjacency = this.#indexes.get(endpoint)
+    if (!adjacency) {
+      adjacency = new Map<string, string[]>()
+      for (const [key, edge] of this.#edges) {
+        link(adjacency, edge[endpoint], key)
+      }
+      this.#indexes.set(endpoint, adjacency)
     }
     let frontier = [name]
     const visited = new Set(frontier)
     const result: Edge[] = []
     for (let i = 0; i < depth && frontier.length; i++) {
       const next: string[] = []
-      for (const entry of frontier)
-        for (const edge of adjacency.get(entry) ?? []) {
+      for (const entry of frontier) {
+        for (const key of adjacency.get(entry) ?? []) {
+          const edge = this.#edges.get(key)!
           result.push(edge)
           const other = upstream ? edge.from : edge.to
           if (!visited.has(other)) {
@@ -235,6 +290,7 @@ export class Catalog {
             next.push(other)
           }
         }
+      }
       frontier = next
     }
     return structuredClone(result)

@@ -9,6 +9,7 @@ import {
   fromDbt,
   fromExpectations,
   fromOpenLineage,
+  fromOpenLineageQuality,
   sqlColumn,
 } from 'openmetadata-typescript'
 
@@ -154,7 +155,32 @@ for (const state of ['Success', 'Failed', 'Aborted']) {
   assert.equal(quality.testCaseStatus, state)
   await client.addResult(quality)
 }
-assert.equal(requests.length, 11)
+const [{ result }] = fromOpenLineageQuality(
+  {
+    run: { runId: id },
+    eventTime: '2025-03-09T13:00:00.000000123+01:00',
+    eventType: 'COMPLETE',
+    inputs: [{
+      ...input,
+      facets: { version: { datasetVersion: '9007199254740993' } },
+      inputFacets: {
+        inputStatistics: { rowCount: 123 },
+        dataQualityAssertions: {
+          assertions: [{ assertion: 'amount_check', column: 'total', success: false, severity: 'warn' }],
+        },
+      },
+    }],
+  },
+  () => contract,
+  ({ table, column, assertion }) => [table, column, assertion].join('.'),
+)
+assert.equal(result.timestamp, 1741521600000)
+assert.equal(
+  result.testResultValue.find((item) => item.name === 'openLineageEventTime').value,
+  '2025-03-09T13:00:00.000000123+01:00',
+)
+await client.addResult(result)
+assert.equal(requests.length, 12)
 execFileSync(process.env.PYTHON ?? 'python3', [fileURLToPath(new URL('reference.py', import.meta.url))], {
   input: JSON.stringify(requests),
   stdio: ['pipe', 'inherit', 'inherit'],

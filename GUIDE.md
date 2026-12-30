@@ -55,6 +55,29 @@ Each table keeps the newest timestamp per test case. A raised expectation except
 - `catalog.search('checkout total', { status: 'Failed', limit: 10 })` matches every search term across the qualified name, description and top-level column metadata. Terms are case insensitive. The optional `column` filter matches a physical column name exactly.
 - `catalog.lineage(name)` follows one hop upstream. Supply a direction and depth to walk more edges. Traversal visits each table once, including graphs with cycles.
 
+## Record checks from OpenLineage
+
+The [bike example](examples/lineage-quality.mjs) uses the `openlineage` package to send a quality check with the input dataset. Run it after `npm run build` with `openlineage` installed. It restores a saved catalog before an earlier check arrives and shows the report affected by the latest result.
+
+```ts
+import {
+  Catalog, qualified, type LineageEvent, type ResolveDataset,
+} from 'openmetadata-typescript'
+
+function observeChecks(catalog: Catalog, event: LineageEvent, resolve: ResolveDataset) {
+  return catalog.observe(event, resolve, ({ table, column, assertion, name }) => {
+    const test = name || assertion
+    return table + '.' + (column ? qualified(column, test) : qualified(test))
+  })
+}
+```
+
+The optional third argument records quality together with the run and its lineage. All mappings and schema changes are checked before the update. An ignored event leaves existing results intact. The return value describes acceptance of the event. Each test case keeps its latest observation across runs. For separate processing, `fromOpenLineageQuality(event, resolve, resolveCase)` returns the selected records.
+
+Map each assertion to a distinct existing test case. The resolver can return `undefined` to select only the cases you publish. Pass the original event to the converter. Its timestamp determines which result is current after late delivery or replay. OpenMetadata receives epoch milliseconds. The catalog keeps the original timestamp in `openLineageEventTime` and compares fractional seconds when two OpenLineage checks share a millisecond. Equal instants and ties involving other sources keep the first result.
+
+The converter reads `inputFacets.dataQualityAssertions`. An explicit status takes priority over `success`. A pass becomes `Success`, a failure becomes `Failed`, and an evaluation error becomes `Aborted`. A skipped check leaves the last executed result in place. A warning retains its outcome and severity. Each result carries the run ID and available evidence, including the dataset version, checked row count, column, expected value and actual value. Versions and assertion values stay in text form. For ODCS checks, the converter carries the textual `odcsRuleId` and `odcsPath` from assertion parameters into the result. Other parameters stay with the source event.
+
 ## Publish to OpenMetadata
 
 Use an API base URL that includes the version path. Prepare the destination database schemas and, for quality results, the corresponding test cases. Here the caller supplies a bearer token.
@@ -72,7 +95,15 @@ async function publish(catalog: Catalog, baseUrl: string, token: string) {
 }
 ```
 
-For example, use `https://metadata.example.org/api/v1`. By default `sync` upserts tables, uses their returned IDs to write lineage, and returns counts. Set `includeResults` to send the latest results as a final step. Each HTTP request commits separately. A failed response stops the sequence and raises `MetadataError` with the status and path. Review completed writes before resuming, especially when appending test results.
+For example, use `https://metadata.example.org/api/v1`. By default `sync` upserts tables, uses their returned IDs to write lineage, and returns counts. Set `includeResults` to send the latest results as a final step. Gather the events into a catalog before syncing a batch. This resolves late checks within a millisecond before publishing one result per case. The service uses epoch milliseconds with at least 12 digits. The client checks these timestamps before starting a sync that includes results. Each HTTP request commits separately. A failed response stops the sequence and raises `MetadataError` with the status and path.
+
+For a larger catalog, `client.sync(catalog, { includeResults: true, concurrency: 4 })` allows up to four active requests. Tables finish before edges, and edges finish before results. The default is one request at a time. A batch that maps multiple results to one remote case keeps the results in sequence. On failure, the client stops taking new work and waits for active requests before reporting the first error.
+
+### Resume a partial publication
+
+Save the catalog snapshot before publishing. If the connection closes partway through the batch, retry that snapshot with `client.sync(snapshot, { includeResults: true, verifyExisting: true })`. For one result, use `client.addResult(result, { verifyExisting: true })`. The caller needs test case history access.
+
+By default a duplicate returns the server’s HTTP 409 conflict. With verification enabled, the client reads history for that case and millisecond. It accepts exactly one matching record with the same case, status, message, row counts and metric pairs. The comparison preserves duplicate metrics and accepts any order. It also checks submitted predictions, bounds and other result fields against history. A different result at the same time keeps the conflict visible. The returned result count includes both newly added and verified records.
 
 For individual operations use `table(fqn)`, `putTable`, `putLineage` and `addResult`. The `tables` iterator follows the server's cursor and takes `limit` as its page size. Pass `signal` to the client or iterator for cancellation, or supply `fetch` to use a custom transport.
 
