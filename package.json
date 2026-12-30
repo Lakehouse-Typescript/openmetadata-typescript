@@ -38,10 +38,14 @@
     "test": "npm run build && node --test \"test/*.test.mjs\"",
     "demo": "npm run build && node examples/demo.mjs",
     "prepack": "npm run build",
-    "test:reference": "npm run build && node scripts/reference.mjs"
+    "test:reference": "npm run build && node scripts/reference.mjs",
+    "lint": "node scripts/lint.mjs",
+    "lint:folders": "node scripts/lint.mjs --folders",
+    "lint:code": "oxlint . --disable-nested-config --format unix"
   },
   "devDependencies": {
     "@types/node": ">=22.18",
+    "oxlint": ">=1.95.0",
     "typescript": ">=5.8"
   }
 }
