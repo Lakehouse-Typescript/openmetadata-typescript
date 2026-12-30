@@ -61,22 +61,19 @@ The [bike example](examples/lineage-quality.mjs) uses the `openlineage` package 
 
 ```ts
 import {
-  Catalog, qualified, type LineageEvent, type ResolveDataset,
+  Catalog, lineageTestCase, type LineageEvent, type ResolveDataset,
 } from 'openmetadata-typescript'
 
 function observeChecks(catalog: Catalog, event: LineageEvent, resolve: ResolveDataset) {
-  return catalog.observe(event, resolve, ({ table, column, assertion, name }) => {
-    const test = name || assertion
-    return table + '.' + (column ? qualified(column, test) : qualified(test))
-  })
+  return catalog.observe(event, resolve, lineageTestCase)
 }
 ```
 
-The optional third argument records quality together with the run and its lineage. All mappings and schema changes are checked before the update. An ignored event leaves existing results intact. The return value describes acceptance of the event. Each test case keeps its latest observation across runs. For separate processing, `fromOpenLineageQuality(event, resolve, resolveCase)` returns the selected records.
+The optional third argument records quality together with the run and its lineage. All mappings and schema changes are checked before the update. An ignored event leaves existing results intact. The return value describes acceptance of the event. Each test case keeps its latest observation across runs. For separate processing, `fromOpenLineageQuality(event, resolve)` uses the same convention. The `lineageTestCase` resolver joins the physical table, optional column and check name, quoting each dotted segment. A check with just an assertion uses that assertion as its name.
 
-Map each assertion to a distinct existing test case. The resolver can return `undefined` to select only the cases you publish. Pass the original event to the converter. Its timestamp determines which result is current after late delivery or replay. OpenMetadata receives epoch milliseconds. The catalog keeps the original timestamp in `openLineageEventTime` and compares fractional seconds when two OpenLineage checks share a millisecond. Equal instants and ties involving other sources keep the first result.
+Supply a custom third argument to map each assertion to a distinct existing test case. The resolver can return `undefined` to select only the cases you publish. Pass the original event to the converter. Its timestamp determines which result is current after late delivery or replay. OpenMetadata receives epoch milliseconds. The catalog keeps the original timestamp in `openLineageEventTime` and compares fractional seconds when two OpenLineage checks share a millisecond. Equal instants and ties involving other sources keep the first result.
 
-The converter reads `inputFacets.dataQualityAssertions`. An explicit status takes priority over `success`. A pass becomes `Success`, a failure becomes `Failed`, and an evaluation error becomes `Aborted`. A skipped check leaves the last executed result in place. A warning retains its outcome and severity. Each result carries the run ID and available evidence, including the dataset version, checked row count, column, expected value and actual value. Versions and assertion values stay in text form. For ODCS checks, the converter carries the textual `odcsRuleId` and `odcsPath` from assertion parameters into the result. Other parameters stay with the source event.
+The converter reads `inputFacets.dataQualityAssertions`. An explicit status takes priority over `success`. A pass becomes `Success`, a failure becomes `Failed`, and an evaluation error becomes `Aborted`. A skipped check leaves the last executed result in place. A warning retains its outcome and severity. Each result carries the run ID and available evidence, including the dataset version, checked row count, column, description, expected value and actual value. Versions and assertion values stay in text form. For ODCS checks, the converter carries the textual `odcsRuleId` and `odcsPath` from assertion parameters into the result. Other parameters stay with the source event.
 
 ## Publish to OpenMetadata
 

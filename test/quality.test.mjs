@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  Catalog, fqn, fromOpenLineageQuality, qualified, segment,
+  Catalog, fqn, fromOpenLineageQuality, lineageTestCase, qualified, segment,
 } from 'openmetadata-typescript'
 
 const resolve = ({ namespace, name }) => ({ databaseSchema: qualified('warehouse', namespace, 'raw'), name })
@@ -255,4 +255,44 @@ test('invalid test case paths leave a pending run available for a corrected retr
     check.assertion === 'count' ? name : resolveCase(check),
   ))
   assert.ok(restored.snapshot().results.some(({ result }) => result.fqn === name))
+})
+
+
+test('the conventional resolver quotes physical names and carries exact evidence and error details', () => {
+  const cases = [
+    { ...observed, name: 'checks.complete' },
+    { ...observed, name: 'checks.unique', status: 'error', description: 'Rule unavailable' },
+    { assertion: 'row.count', success: true, actual: '0' },
+    { assertion: 'sample', status: 'skip', success: false },
+  ]
+  const event = { ...current, inputs: [input('São.Paulo', cases)] }
+  const records = fromOpenLineageQuality(event, resolve)
+  const table = 'warehouse."São.Paulo".raw."daily.moves"'
+  assert.deepEqual(records.map(({ result }) => result.fqn), [
+    table + '."move.id"."checks.complete"',
+    table + '."move.id"."checks.unique"',
+    table + '."row.count"',
+  ])
+  assert.deepEqual(records.map(({ result }) => result.testCaseStatus), ['Failed', 'Aborted', 'Success'])
+  const evidence = Object.fromEntries(records[1].result.testResultValue.map(({ name, value }) => [name, value]))
+  assert.equal(evidence.actual, '9007199254740993')
+  assert.equal(evidence.description, 'Rule unavailable')
+  const catalog = new Catalog()
+  assert.equal(catalog.observe(event, resolve, lineageTestCase), true)
+  const replay = Catalog.restore(JSON.parse(JSON.stringify(catalog.snapshot())))
+  const skipped = {
+    ...event, eventTime: '2026-02-04T00:00:00Z', run: { runId: 'empty-sample' },
+    inputs: [input('São.Paulo', [{ ...cases[0], status: 'skip' }])],
+  }
+  assert.equal(replay.observe(skipped, resolve, lineageTestCase), true)
+  assert.deepEqual(replay.snapshot().results, catalog.snapshot().results)
+})
+
+test('the standard resolver keeps schema-only observation opt-in and rejects ambiguous case names', () => {
+  const catalog = new Catalog()
+  assert.equal(catalog.observe(current, resolve), true)
+  assert.deepEqual(catalog.snapshot().results, [])
+  const event = { ...current, inputs: [input('east', [observed, observed])] }
+  assert.throws(() => fromOpenLineageQuality(event, resolve), /Duplicate OpenMetadata test case/)
+  assert.throws(() => lineageTestCase({ ...observed, table: 'db.orders', column: '' }), /Invalid entity name/)
 })

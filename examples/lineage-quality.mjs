@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { createDatasetLineage, createRunEvent } from 'openlineage'
-import { Catalog, qualified } from 'openmetadata-typescript'
+import { Catalog, lineageTestCase, qualified } from 'openmetadata-typescript'
 
 const producer = 'https://example.org/bike-checks'
 const namespace = 'city-bikes'
 const resolve = ({ name }) => ({ databaseSchema: qualified('warehouse', 'bikes', 'raw'), name })
-const testCase = ({ table, column, assertion }) => table + '.' + qualified(column, assertion)
 
 function checked(runId, eventTime, version, success) {
   const datasets = createDatasetLineage({
@@ -35,9 +34,9 @@ function checked(runId, eventTime, version, success) {
 const catalog = new Catalog()
 const latest = checked('a9ca8a90-f91c-471f-a391-6305096dd301', '2026-03-01T07:15:00Z', '9007199254740993', false)
 const earlier = checked('a9ca8a90-f91c-471f-a391-6305096dd302', '2026-03-01T07:00:00Z', '9007199254740992', true)
-assert.equal(catalog.observe(latest, resolve, testCase), true)
+assert.equal(catalog.observe(latest, resolve, lineageTestCase), true)
 const restored = Catalog.restore(JSON.parse(JSON.stringify(catalog.snapshot())))
-assert.equal(restored.observe(earlier, resolve, testCase), true)
+assert.equal(restored.observe(earlier, resolve, lineageTestCase), true)
 const [{ table, result }] = restored.snapshot().results
 const version = result.testResultValue.find((item) => item.name === 'datasetVersion').value
 assert.equal(version, '9007199254740993')

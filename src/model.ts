@@ -60,6 +60,7 @@ export interface LineageAssertion {
   column?: string
   status?: string
   severity?: string
+  description?: string
   expected?: string
   actual?: string
   params?: Readonly<Record<string, unknown>>

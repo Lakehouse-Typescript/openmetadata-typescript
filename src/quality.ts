@@ -1,9 +1,17 @@
 import { lineageTime } from './lineage-time.js'
 import type { LineageEvent, ResolveDataset } from './connectors.js'
-import { fqn, validateQuality, type LineageAssertion, type Quality, type Snapshot } from './model.js'
+import { fqn, qualified, validateQuality, type LineageAssertion, type Quality, type Snapshot } from './model.js'
 
 /** Map an assertion to an existing test case. Return undefined to leave it out. */
 export type ResolveTestCase = (check: Readonly<LineageAssertion & { table: string }>) => string | undefined
+
+/** Use the physical table, optional column and assertion name as the test case FQN. */
+export function lineageTestCase(
+  { table, name, assertion, column }: Readonly<LineageAssertion & { table: string }>,
+): string {
+  const test = name || assertion
+  return table + '.' + (column === undefined ? qualified(test) : qualified(column, test))
+}
 
 function outcome(check: LineageAssertion) {
   if (!check.assertion?.trim() || typeof check.success !== 'boolean') {
@@ -35,7 +43,7 @@ function odcsIdentifiers(params: LineageAssertion['params']) {
 export function fromOpenLineageQuality(
   event: LineageEvent,
   resolve: ResolveDataset,
-  resolveCase: ResolveTestCase,
+  resolveCase: ResolveTestCase = lineageTestCase,
 ): Snapshot['results'] {
   const { timestamp } = lineageTime(event.eventTime)
   const { runId } = event.run
@@ -69,11 +77,11 @@ export function fromOpenLineageQuality(
         throw new Error('Duplicate OpenMetadata test case ' + id)
       }
       seen.add(id)
-      const { assertion, name, column, severity, expected, actual, params } = check
+      const { assertion, name, column, severity, description, expected, actual, params } = check
       const metrics = {
         runId, openLineageEventTime: event.eventTime, datasetVersion,
         rowCount: rows?.toString(), assertion, name, column,
-        status: state.status, severity, expected, actual,
+        status: state.status, severity, description, expected, actual,
         ...odcsIdentifiers(params),
       }
       const result: Quality = {
