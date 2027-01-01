@@ -1,10 +1,12 @@
 # OpenMetadata TypeScript
 
-When a quality check fails, which reports use that data? Import a contract and a dbt manifest, follow the tables a job read and wrote, and search for affected columns. Keep the catalog in memory, save it as JSON or publish it to OpenMetadata.
+Which reports depend on the tables you just checked? Import a contract and a dbt manifest, follow the tables a job read and wrote, and search for affected columns. Keep the catalog in memory, save it as JSON or publish it to OpenMetadata.
 
-Node.js 22.18+ · ESM · [Quick start](#trace-a-checkout-problem) · [Install from source](#install-from-source) · [Next step](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.18+ · ESM · [Quick start](#trace-order-quality-through-reports) · [Install from source](#install-from-source) · [Next step](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
-## Trace a checkout problem
+<a id="trace-a-checkout-problem"></a>
+
+## Trace order quality through reports
 
 From a checkout, run the [orders example](examples/demo.mjs) locally.
 

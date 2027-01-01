@@ -94,7 +94,7 @@ async function publish(catalog: Catalog, baseUrl: string, token: string) {
 
 For example, use `https://metadata.example.org/api/v1`. By default `sync` upserts tables, uses their returned IDs to write lineage, and returns counts. Set `includeResults` to send the latest results as a final step. Gather the events into a catalog before syncing a batch. This resolves late checks within a millisecond before publishing one result per case. The service uses epoch milliseconds with at least 12 digits. The client checks these timestamps before starting a sync that includes results. Each HTTP request commits separately. A failed response stops the sequence and raises `MetadataError` with the status and path.
 
-For a larger catalog, `client.sync(catalog, { includeResults: true, concurrency: 4 })` allows up to four active requests. Tables finish before edges, and edges finish before results. The default is one request at a time. A batch that maps multiple results to one remote case keeps the results in sequence. On failure, the client stops taking new work and waits for active requests before reporting the first error.
+For a larger catalog, `client.sync(catalog, { includeResults: true, concurrency: 4 })` allows up to four active requests. Tables finish before edges, and edges finish before results. The default is one request at a time. A batch that maps multiple results to one remote case keeps the results in sequence. On the first error, the client pauses new work, waits for active requests and reports that error.
 
 ### Resume a partial publication
 
