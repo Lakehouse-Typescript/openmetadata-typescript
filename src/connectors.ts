@@ -12,7 +12,7 @@ import {
   type Quality,
 } from './model.js'
 
-interface Property {
+export interface ContractProperty {
   name?: string
   physicalName?: string
   physicalType?: string
@@ -23,11 +23,11 @@ interface Property {
   primaryKeyPosition?: number
   required?: boolean
   unique?: boolean
-  properties?: readonly Property[]
-  items?: Property
+  properties?: readonly ContractProperty[]
+  items?: ContractProperty
 }
 export interface Contract {
-  schema?: readonly (Property & { name: string })[]
+  schema?: readonly (ContractProperty & { name: string })[]
 }
 
 const typeNames: Record<string, string> = {
@@ -109,7 +109,7 @@ export function sqlColumn(name: string, type: string, description?: string): Col
       }),
   }
 }
-function contractColumn(p: Property): Column {
+function contractColumn(p: ContractProperty): Column {
   const name = p.physicalName ?? p.name
   if (!name) throw new Error('Expected a named contract field')
   const type = p.logicalType
@@ -164,7 +164,7 @@ export function fromContract(contract: Contract, databaseSchema: string): Slice 
   return { tables, edges: [] }
 }
 
-interface DbtNode {
+export interface DbtNode {
   resource_type: string
   alias?: string
   identifier?: string
@@ -181,9 +181,14 @@ export interface DbtManifest {
   nodes: Readonly<Record<string, DbtNode>>
   sources?: Readonly<Record<string, DbtNode>>
 }
+export interface DbtOptions {
+  service: string
+  database?: string
+  schema?: string
+}
 export function fromDbt(
   manifest: DbtManifest,
-  options: { service: string; database?: string; schema?: string },
+  options: DbtOptions,
 ): Slice {
   const nodes = new Map<string, { table: Table; node: DbtNode }>()
   for (const [key, node] of Object.entries({ ...manifest.sources, ...manifest.nodes })) {

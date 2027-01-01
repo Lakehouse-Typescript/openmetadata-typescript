@@ -2,7 +2,7 @@
 
 When a quality check fails, which reports use that data? Import a contract and a dbt manifest, follow the tables a job read and wrote, and search for affected columns. Keep the catalog in memory, save it as JSON or publish it to OpenMetadata.
 
-Node.js 22.18+ · ESM · [Quick start](#trace-a-checkout-problem) · [Next step](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.18+ · ESM · [Quick start](#trace-a-checkout-problem) · [Install from source](#install-from-source) · [Next step](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 ## Trace a checkout problem
 
@@ -50,3 +50,15 @@ The catalog accepts parsed objects. The [guide](GUIDE.md) covers dbt dependencie
 ## Trace a single column
 
 Start with a physical column name in the [orders contract](https://github.com/Lakehouse-Typescript/data-contracts-typescript) and follow its lineage through the reporting job. Compare the affected reports with a search by business description to see how the two lookups differ.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command imports `Catalog` from the archive and prints its name.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+(cd "$app" && node --input-type=module -e "import { Catalog } from 'openmetadata-typescript'; console.log(Catalog.name)")
+```

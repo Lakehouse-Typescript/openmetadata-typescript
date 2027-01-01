@@ -16,7 +16,7 @@ import { compareTime, lineageTime, newerResult } from './lineage-time.js'
 
 const stages = new Set(['START', 'RUNNING', 'OTHER', 'COMPLETE', 'FAIL', 'ABORT'])
 const terminal = new Set(['COMPLETE', 'FAIL', 'ABORT'])
-type Run = Snapshot['runs'][number]
+export type Run = Snapshot['runs'][number]
 
 function merge(previous: Table, incoming: Table): Table {
   const fields = new Map(previous.columns.map((column) => [column.name, column]))

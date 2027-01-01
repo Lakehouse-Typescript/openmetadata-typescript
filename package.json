@@ -2,6 +2,14 @@
   "name": "openmetadata-typescript",
   "version": "0.1.0",
   "description": "Build a searchable metadata catalog from contracts, dbt, quality checks and lineage, and sync it to OpenMetadata.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/openmetadata-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/openmetadata-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/openmetadata-typescript/issues"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "sideEffects": false,
