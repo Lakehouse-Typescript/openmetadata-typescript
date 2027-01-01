@@ -2,7 +2,7 @@
 
 Which reports depend on the tables you just checked? Import a contract and a dbt manifest, follow the tables a job read and wrote, and search for affected columns. Keep the catalog in memory, save it as JSON or publish it to OpenMetadata.
 
-Node.js 22.18+ · ESM · [Quick start](#trace-order-quality-through-reports) · [Install from source](#install-from-source) · [Next step](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
+Node.js 22.18+ · ESM · [Quick start](#trace-order-quality-through-reports) · [Install from source](#install-from-source) · [Trace a single column](#trace-a-single-column) · [Guide](https://github.com/Lakehouse-Typescript/openmetadata-typescript/blob/main/GUIDE.md) · [Example](examples/demo.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Notice](NOTICE)
 
 <a id="trace-a-checkout-problem"></a>
 
@@ -55,7 +55,7 @@ Start with a physical column name in the [orders contract](https://github.com/La
 
 ## Install from source
 
-From the repository root, install this checkout in a temporary project. The last command imports `Catalog` from the archive and prints its name.
+Run these commands from the repository root to test the package in a temporary project. The final command prints `Catalog`, confirming that the installed package exports it.
 
 ```sh
 npm install

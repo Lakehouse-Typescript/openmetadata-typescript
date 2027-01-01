@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import assert from 'node:assert/strict'
 import { Catalog, fqn, fromContract, fromDbt, fromExpectations, qualified } from 'openmetadata-typescript'
 

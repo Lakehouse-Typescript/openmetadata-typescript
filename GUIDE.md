@@ -1,5 +1,9 @@
 # Catalog guide
 
+[Project overview](README.md) · [Quick start](README.md#trace-order-quality-through-reports)
+
+[Bring the sources together](#bring-the-sources-together) · [Trace one run across workers](#trace-one-run-across-workers) · [Find downstream consumers](#find-downstream-consumers) · [Record checks from OpenLineage](#record-checks-from-openlineage) · [Publish to OpenMetadata](#publish-to-openmetadata) · [Check compatibility](#check-compatibility)
+
 ## Bring the sources together
 
 Use the same service, database, schema and physical table name across sources. `qualified('warehouse', 'shop', 'sales.eu')` produces `warehouse.shop."sales.eu"`. Pass that schema name to `fromContract`. Use `fqn(table)` for the complete table name.
